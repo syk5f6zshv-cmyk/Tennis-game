@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lukas Heeley: Road to the Wimbledon Final</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Figtree:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--card:#fbfaf5;--ink:#22122f;--pur:#4b1d6b;--grn:#12573a;--on:#fff;--bg:#0f3b29}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--card:#1d1426;--ink:#f2ecf7;--pur:#8d4fb5;--grn:#6fcf9f;--on:#fff;--bg:#08200f}}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg)}
+body{display:flex;justify-content:center;font-family:Figtree,system-ui,sans-serif}
+#wrap{position:relative;height:100%;width:100%;max-width:560px}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px}
+#card{background:var(--card);color:var(--ink);width:100%;max-width:360px;max-height:100%;overflow:auto;border-top:10px solid var(--pur);border-bottom:10px solid var(--grn);padding:18px 20px;box-sizing:border-box;text-align:center}
+h1{font:400 34px/1.05 "Libre Caslon Display",Georgia,serif;margin:0 0 10px}
+p{margin:8px 0;line-height:1.45}
+ol{list-style:none;padding:0;margin:10px 0;text-align:left;font-size:14px}
+li{display:flex;justify-content:space-between;gap:8px;padding:3px 6px}
+li.now{background:var(--pur);color:var(--on)}
+button{font:800 17px Figtree,system-ui,sans-serif;background:var(--pur);color:var(--on);border:0;padding:13px 26px;margin-top:8px;cursor:pointer}
+</style></head><body>
+<div id="wrap"><canvas id="c" aria-label="Tennis court. Swipe to serve and hit."></canvas><div id="ov"><div id="card"></div></div></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),ov=document.getElementById('ov'),card=document.getElementById('card');
+let W,H,F,HOR;
+function size(){const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);F=Math.min(W*.95,H*.68);HOR=H*.86-F*.9}
+addEventListener('resize',size);size();
+const R=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],cl=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+const ROUNDS=['First round','Second round','Third round','Fourth round','Quarter-final','Semi-final','Final'];
+const FIRST=['Mateo','Kenji','Lars','Rafe','Dmitri','Hugo','Arjun','Felix','Nico','Owen','Tiago','Sven','Emil','Marco','Jonah'],LAST=['Valdez','Okafor','Lindqvist','Moreau','Petrov','Tanaka','Brandt','Silva','Whitlock','Kovac','Ferrara','Novak','Mbeki','Ashby','Ruiz'];
+const STYLES=[{n:'Big server',serve:1.35,speed:.9,pow:1.1,err:1.1,spin:.3},{n:'Baseliner',serve:1,speed:1,pow:1.05,err:.85,spin:.5},{n:'Slice artist',serve:.95,speed:1,pow:.85,err:.9,spin:1.6},{n:'Speedster',serve:.9,speed:1.22,pow:.9,err:1,spin:.5},{n:'Power hitter',serve:1.15,speed:.92,pow:1.3,err:1.35,spin:.4}];
+const WEATHER=[['Sunny and still',0,'#9fd0ee'],['Breezy afternoon',1.1,'#b9d3e0'],['Heavy grey skies',.4,'#aab2bd'],['Golden evening',.3,'#f0c99a'],['Gusty Centre Court',1.8,'#93b4cf']];
+let draw,round,opp,wx,wind=0,crowd=[],wear,state='menu',P,O,ball,pts,games,server,side,faults,timer=0,msg='',msgT=0,swipe=null,buffer=null,trail=[];
+function newRun(){const used=new Set();draw=ROUNDS.map((r,i)=>{let n;do{n=pick(FIRST)+' '+pick(LAST)}while(used.has(n));used.add(n);return{name:n,style:pick(STYLES),shirt:`hsl(${R(0,360)|0} 60% 45%)`,skill:i/6}});round=0;intro()}
+function panel(html,btn,fn){card.innerHTML=html+`<button>${btn}</button>`;ov.style.display='flex';card.querySelector('button').onclick=fn}
+function intro(){state='menu';opp=draw[round];wx=pick(WEATHER);wind=wx[1]*(Math.random()<.5?-1:1);wear=Array.from({length:60+round*25},()=>[R(-3,3),(Math.random()<.5?-1:1)*R(9,12.5),R(.2,.8)]);
+crowd=Array.from({length:420},()=>[Math.random(),Math.random(),`hsl(${R(0,360)|0} ${R(20,70)|0}% ${R(35,80)|0}%)`]);
+panel(`<h1>${ROUNDS[round]}</h1><ol>${draw.map((d,i)=>`<li class="${i==round?'now':''}"><span>${ROUNDS[i]}</span><span>${i<round?'Won ✓':i==round?d.name:'To be drawn'}</span></li>`).join('')}</ol><p><b>${opp.name}</b>, ${opp.style.n.toLowerCase()}<br>${wx[0]}. First to ${target()} games.</p>`,'Walk on court',start)}
+const target=()=>round==6?4:3;
+function start(){ov.style.display='none';pts=[0,0];games=[0,0];server=Math.random()<.5?0:1;P={x:1.5,y:12.4,sw:0};O={x:-1.5,y:-12.4,sw:0};setup(true)}
+function setup(fresh){if(fresh)faults=0;side=(pts[0]+pts[1])%2?-1:1;ball=null;buffer=null;trail=[];
+if(server==0){P.x=side*1.8;P.y=12.3;O.x=-side*2.8;O.y=-12.2;state='serve'}else{O.x=-side*1.8;O.y=-12.3;P.x=side*2.8;P.y=12;state='wait';timer=1.3}}
+function say(t,s=1.2){msg=t;msgT=s}
+/* A shot is two arcs: hit to bounce, then bounce onward */
+function shot(by,from,tx,ty,o){tx+=wind*R(.15,.6);const dx=tx-from.x,dy=ty-from.y;
+const k=o.slice?.4:.55,ex=tx+dx*k-o.spin*1.4,ey=ty+dy*k*(o.top?1.15:1);
+ball={by,x:from.x,y:from.y,z:from.z,x0:from.x,y0:from.y,z0:from.z,tx,ty,ex,ey,h:o.h,T:o.T,t:0,seg:1,spin:o.spin,bh:o.slice?.45:o.top?1.35:.9,T2:o.T*(o.slice?.75:o.top?.55:.65),serve:o.serve,net:false,done:false};
+state='rally'}
+function point(w,why){if(state!='rally'&&state!='serve')return;state='point';timer=1.7;pts[w]++;const [a,b]=pts;
+if(pts[w]>=4&&pts[w]-pts[1-w]>=2){games[w]++;pts=[0,0];server=1-server;say(`${why} Game ${w?opp.name:'Heeley'}`,1.6)}else say(`${why} Point ${w?opp.name.split(' ')[1]:'Heeley'}`,1.6)}
+function fault(why){const by=ball.by;if(++faults>1){point(1-by,'Double fault.')}else{state='fault';timer=1.1;say(why+' Second serve')}}
+function after(){if(games[0]>=target()){if(round==6){state='menu';panel(`<h1>Lukas Heeley, Wimbledon champion 🏆</h1><p>Seven wins on the grass. The final finished ${games[0]}–${games[1]} against ${opp.name}.</p>`,'Play a new tournament',newRun)}else{state='menu';panel(`<h1>Game, set and match, Heeley</h1><p>${games[0]}–${games[1]} against ${opp.name}.</p>`,'Next round',()=>{round++;intro()})}}
+else if(games[1]>=target()){state='menu';panel(`<h1>Knocked out</h1><p>${opp.name} won ${games[1]}–${games[0]} in the ${ROUNDS[round].toLowerCase()}.</p>`,'Retry this match',intro);const b=document.createElement('button');b.textContent='New tournament';b.onclick=newRun;card.append(' ',b)}
+else setup(true)}
+/* Swipes: up = topspin, down = slice, bend = sidespin, faster = harder */
+let path=null;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);path=[[e.offsetX,e.offsetY,performance.now()]]};
+cv.onpointermove=e=>{if(path)path.push([e.offsetX,e.offsetY,performance.now()])};
+cv.onpointerup=e=>{if(!path)return;path.push([e.offsetX,e.offsetY,performance.now()]);const a=path[0],b=path[path.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);
+if(L>30){let bend=0;for(const p of path){const d=(dx*(p[1]-a[1])-dy*(p[0]-a[0]))/L;if(Math.abs(d)>Math.abs(bend))bend=d}
+const s={slice:dy>0,dir:(dy>0?-dx:dx)/Math.max(Math.abs(dy),60),len:L/H,pace:cl((L/Math.max(b[2]-a[2],40)-.3)/2.2,0,1),spin:cl(-bend/L*4*(dy>0?-1:1),-1,1),path,age:0};
+swipe={p:path,t:.35};
+if(state=='serve')serve(s);else if(state=='rally'&&ball.by==1)buffer=s}path=null};
+cv.onpointercancel=()=>path=null;
+function serve(s){P.sw=.3;const tx=cl(-side*2+s.dir*6+R(-.25,.25),-6,6),ty=-(1.5+s.len*14+R(-.3,.3));
+shot(0,{x:P.x,y:12,z:2.8},tx,ty,{h:.55-s.pace*.45,T:1.15-s.pace*.45,spin:s.spin,slice:s.slice,top:!s.slice,serve:true})}
+function aiServe(){const second=faults>0,q=opp.skill;let tx=side*R(.5,3.6),ty=R(2.5,5.8);if(Math.random()<(second?.04:.22))ty=R(6.8,8);O.sw=.3;
+shot(1,{x:O.x,y:-12,z:2.8},tx,ty,{h:.4,T:cl((1.15-q*.2)/opp.style.serve+(second?.2:0),.7,1.4),spin:R(-.5,.5)*opp.style.spin,top:true,serve:true})}
+function hit(){const s=buffer;buffer=null;const d=Math.hypot(ball.x-P.x,(ball.y-P.y)*.6),bad=cl((d-.5)/1.6,0,1);
+let tx=cl(P.x*.15+s.dir*5.5,-6,6)+R(-1,1)*bad,ty=-(3+s.len*(s.slice?20:24))+R(-1.2,1.2)*bad;
+let h=s.slice?.95-s.pace*.3:2.1-s.pace*1.15;if(Math.random()<bad*.25)h*=.3;P.sw=.3;
+shot(0,{x:ball.x,y:ball.y,z:Math.max(ball.z,.4)},tx,ty,{h,T:(s.slice?1.6:1.5)-s.pace*.65,spin:s.spin,slice:s.slice,top:!s.slice});
+say(bad<.2?'Sweet spot!':s.slice?'Slice':Math.abs(s.spin)>.35?'Sidespin':'Topspin',.7)}
+function aiHit(){const q=opp.skill,st=opp.style,hard=Math.abs(ball.x)/4+Math.abs(ball.spin)*.4+(1.6-ball.T);
+O.sw=.3;const err=Math.random()<cl((.16-q*.11+hard*.06)*st.err,.02,.4);
+let tx=(Math.random()<.35+q*.5?-Math.sign(P.x||1):Math.sign(P.x||1))*R(.5,2+q*1.7),ty=R(6.5,9+q*2),h=R(1.3,2);
+if(err){const m=Math.random();if(m<.4)h=.25;else if(m<.7)ty=R(12.6,14);else tx=Math.sign(tx)*R(4.7,5.8)}
+const slice=Math.random()<.2*st.spin;
+shot(1,{x:ball.x,y:ball.y,z:Math.max(ball.z,.5)},tx,ty,{h:slice?Math.min(h,1):h,T:cl((1.65-q*.3)/st.pow,1,1.9),spin:R(-.6,.6)*st.spin,slice,top:!slice})}
+function move(o,x,y,v,dt){const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy),m=Math.min(d,v*dt);if(d>.01){o.x+=dx/d*m;o.y+=dy/d*m}}
+function update(dt){msgT-=dt;P.sw-=dt;O.sw-=dt;if(swipe&&(swipe.t-=dt)<0)swipe=null;
+if(state=='wait'&&(timer-=dt)<0)aiServe();
+if(state=='point'&&(timer-=dt)<0)after();
+if(state=='fault'&&(timer-=dt)<0)setup(false);
+if(!ball||state!='rally'&&state!='point')return;
+const b=ball;if(b.done)return;const prevY=b.y;b.t+=dt;
+if(b.seg==1){const p=Math.min(b.t/b.T,1);b.x=lerp(b.x0,b.tx,p)+b.spin*1.6*Math.sin(Math.PI*p);b.y=lerp(b.y0,b.ty,p);b.z=b.z0*(1-p)+b.h*4*p*(1-p);
+if(state=='rally'&&prevY*b.y<=0&&b.z<.95){b.done=true;b.y=prevY>0?.2:-.2;b.z=.1;b.serve?fault('Net.'):point(1-b.by,'Into the net.');return}
+if(p>=1){if(state=='rally'){let out=Math.abs(b.tx)>4.2||Math.abs(b.ty)>11.95;
+if(b.serve){const sx=b.by==0?-side:side;out=b.tx*sx<-.15||Math.abs(b.tx)>4.2||Math.abs(b.ty)>6.5;if(out){b.done=true;fault('Fault.');return}faults=0}
+else if(out){b.done=true;point(1-b.by,'Out!');return}}
+b.seg=2;b.t=0}}
+else{const p=b.t/b.T2;b.x=lerp(b.tx,b.ex,p);b.y=lerp(b.ty,b.ey,p);b.z=Math.max(0,b.bh*4*p*(1-p*.8));
+if(p>=1.15){b.done=true;if(state=='rally')point(b.by,b.serve?'Ace!':'Winner!');return}}
+const mine=b.by==1,me=mine?P:O;
+if(state=='rally'){
+const gx=b.seg==1?b.tx+(b.ex-b.tx)*.45:b.x+(b.ex-b.tx)*.15,gy=b.seg==1?b.ty+(b.ey-b.ty)*.45:b.y+(b.ey-b.ty)*.15;
+move(me,cl(gx+(mine?-.6:.6),-7,7),mine?cl(gy,3,15):cl(gy,-15,-3),mine?8:(4.2+opp.skill*2.6)*opp.style.speed,dt);
+move(mine?O:P,0,mine?-12:12,3.5,dt);
+if(mine){if(buffer){buffer.age+=dt;if(reach())hit();else if(buffer.age>.35){buffer=null;say('Too early',.5)}}}
+else if((b.seg==2||b.y<O.y+1)&&!b.done){const near=Math.abs(b.x-O.x)<1.8&&Math.abs(b.y-O.y)<2.5&&b.z<2.9;if(near&&(b.seg==2&&b.t/b.T2>.35||b.y<O.y+.5))aiHit()}}}
+function reach(){const b=ball;return b&&b.by==1&&!b.done&&b.y>1&&!(b.serve&&b.seg==1)&&Math.abs(b.x-P.x)<2.3&&Math.abs(b.y-P.y)<3.2&&b.z<3}
+function pr(x,y,z=0){const d=22-y;return[W/2+x*F/d,HOR+(9-z)*F/d,F/d]}
+function poly(c,pts){g.fillStyle=c;g.beginPath();pts.forEach((p,i)=>{const q=pr(...p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.fill()}
+function line(a,b,c,d,w=2){const p=pr(a,b),q=pr(c,d);g.strokeStyle='#fff';g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke()}
+function man(o,shirt,back){const[x,y,s]=pr(o.x,o.y);g.fillStyle='#0004';g.beginPath();g.ellipse(x,y,s*.6,s*.18,0,0,7);g.fill();
+const L=(c,w,a,b,c2,d)=>{g.strokeStyle=c;g.lineWidth=w*s;g.lineCap='round';g.beginPath();g.moveTo(x+a*s,y-b*s);g.lineTo(x+c2*s,y-d*s);g.stroke()};
+L('#d9a47c',.2,-.2,.8,-.3,.05);L('#d9a47c',.2,.2,.8,.3,.05);L('#eee',.4,0,.85,0,.9);L(shirt,.55,0,1.05,0,1.55);
+const sw=o.sw>0,rx=sw?-.8:.85,ry=sw?1.6:1;L('#d9a47c',.14,.25,1.5,rx*.7,ry);L('#333',.08,rx*.7,ry,rx,ry+.2);
+g.strokeStyle='#4b1d6b';g.lineWidth=.09*s;g.beginPath();g.ellipse(x+rx*1.15*s,y-(ry+.42)*s,.23*s,.3*s,0,0,7);g.stroke();
+g.fillStyle='#d9a47c';g.beginPath();g.arc(x,y-2.02*s,.26*s,0,7);g.fill();g.fillStyle='#5a3a20';g.beginPath();g.arc(x,y-2.08*s,.27*s,back?0:Math.PI,back?7:0);g.fill()}
+function txt(t,x,y,sz,c='#fff',al='center'){g.font=`800 ${sz}px Figtree,system-ui,sans-serif`;g.textAlign=al;g.fillStyle=c;g.fillText(t,x,y)}
+function render(){const top=pr(0,-19)[1];g.fillStyle=wx?wx[2]:'#9fd0ee';g.fillRect(0,0,W,H);
+g.fillStyle='#24152f';g.fillRect(0,top*.35,W,top*.65);for(const[a,b,c]of crowd){g.fillStyle=c;g.beginPath();g.arc(a*W,top*(.4+b*.52),3,0,7);g.fill()}
+g.fillStyle='#10462f';g.fillRect(0,top-10,W,H);
+for(let i=0;i<12;i++){const a=-18+i*3.2;poly(i%2?'#4a8c3c':'#569a45',[[-9,a],[9,a],[9,a+3.2],[-9,a+3.2]])}
+for(const[x,y,r]of wear||[]){const q=pr(x,y);g.fillStyle='#b99a6355';g.beginPath();g.ellipse(q[0],q[1],r*q[2],r*q[2]*.4,0,0,7);g.fill()}
+for(const x of[-5.5,-4.1,4.1,5.5])line(x,-11.9,x,11.9);for(const y of[-11.9,11.9])line(-5.5,y,5.5,y,2.5);for(const y of[-6.4,6.4])line(-4.1,y,4.1,y);line(0,-6.4,0,6.4);
+if(!P)return;man(O,opp.shirt);const front=ball&&ball.y>0;const drawBall=()=>{if(!ball)return;const s=pr(ball.x,ball.y),[x,y,k]=pr(ball.x,ball.y,ball.z);
+g.fillStyle='#0005';g.beginPath();g.ellipse(s[0],s[1],k*.17,k*.07,0,0,7);g.fill();
+trail.push([x,y]);if(trail.length>9)trail.shift();g.strokeStyle='#f4ff8a77';g.lineWidth=3;g.beginPath();trail.forEach(p=>g.lineTo(...p));g.stroke();
+g.fillStyle='#e4ff3b';g.beginPath();g.arc(x,y,Math.max(3,k*.16),0,7);g.fill()};
+if(!front)drawBall();
+poly('#0003',[[-6.4,0,0],[6.4,0,0],[6.4,0,1],[-6.4,0,1]]);g.strokeStyle='#fff5';g.lineWidth=.6;for(let x=-6.4;x<=6.4;x+=.4){const a=pr(x,0),b=pr(x,0,.95);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+poly('#fff',[[-6.4,0,.92],[6.4,0,.92],[6.4,0,1.07],[-6.4,0,1.07]]);
+if(state=='rally'&&reach()){const q=pr(ball.x,ball.y,ball.z);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(q[0],q[1],22,0,7);g.stroke();txt('Swipe!',q[0],q[1]-30,18)}
+man(P,'#fff',true);if(front)drawBall();
+const tag=pr(P.x,P.y,2.7);txt('Heeley',tag[0],tag[1],12);
+if(swipe){g.strokeStyle='#ffffffaa';g.lineWidth=5;g.beginPath();swipe.p.forEach(p=>g.lineTo(p[0],p[1]));g.stroke()}
+g.fillStyle='#22122fee';g.fillRect(8,8,230,58);
+const sc=i=>{const a=pts[i],b=pts[1-i];if(a>=3&&b>=3)return a>b?'Ad':a==b?'40':'';return[0,15,30,40][Math.min(a,3)]};
+[['Lukas Heeley',0],[opp.name,1]].forEach(([n,i])=>{const y=31+i*25;txt((server==i?'● ':'   ')+n,14,y,14,'#fff','left');txt(games[i],188,y,16,'#9be3bc');txt(sc(i),218,y,16)});
+txt(ROUNDS[round],W-10,82,13,'#fff','right');if(wind)txt(`Wind ${wind>0?'→':'←'} ${Math.abs(wind*6)|0} mph`,W-10,99,12,'#fff','right');
+if(msgT>0){g.fillStyle='#22122fcc';g.fillRect(0,H*.42,W,40);txt(msg,W/2,H*.42+26,17)}
+if(state=='serve')txt(faults?'Second serve: swipe up':'Your serve: swipe up',W/2,H-18,16)}
+let last=performance.now();
+function loop(t){const dt=Math.min((t-last)/1000,.033);last=t;if(P&&state!='menu')update(dt);render();requestAnimationFrame(loop)}
+panel(`<h1>Lukas Heeley’s road to the Wimbledon final</h1><p>Lukas runs to the ball. You swipe to hit it, ideally when the ring appears.</p><p><b>Swipe up</b> for topspin, <b>down</b> for slice. <b>Curve</b> your swipe for sidespin. Faster is harder, and much longer can sail out.</p>`,'Enter the draw',newRun);
+requestAnimationFrame(loop);
+</script></body></html>
